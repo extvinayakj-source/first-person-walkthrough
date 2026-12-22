@@ -1747,7 +1747,7 @@ if (hot) {
 }
 // on a slow machine, lower the resolution instead of stuttering
 let slow = 0, seen = 0;
-function pace(dt) { if (document.hidden || ++seen < 90) return; slow = slow * 0.96 + (dt > 0.03 ? 0.04 : 0); if (slow > 0.85 && DPR > 0.75) { DPR = Math.max(0.75, DPR * 0.8); renderer.setPixelRatio(DPR); resize(); slow = seen = 0; } }
+function pace(dt) { if (document.hidden || ++seen < 90) return; slow = slow * 0.96 + (dt > 0.042 ? 0.04 : 0); if (slow > 0.85 && DPR > 0.75) { DPR = Math.max(0.75, DPR * 0.8); renderer.setPixelRatio(DPR); resize(); slow = seen = 0; } }
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt; pace(dt);
   const F = FLOORS[cur], sn = Math.sin(P.yaw), cs = Math.cos(P.yaw);
