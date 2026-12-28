@@ -61,6 +61,15 @@ kbd{font:700 11px/1 var(--sans);color:var(--teak);background:#fff8ee;border:1px 
 #lbCap{color:#f3eadc;font-size:14px;text-align:center}
 #lb .lbb{position:absolute;background:rgba(247,241,231,.14);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:4px;min-width:48px;min-height:48px;font-size:20px}
 #lbX{top:12px;right:12px}#lbP{left:12px;top:50%}#lbN{right:12px;top:50%}
+/* compass: the dial turns so the way you are looking is always at the top */
+#compass{position:fixed;width:132px;z-index:4;pointer-events:none;text-align:center;color:var(--ink)}
+#compass svg{display:block;width:100%;height:auto;filter:drop-shadow(0 5px 14px rgba(60,40,20,.25))}
+#compass .cr{display:inline-block;margin-top:4px;padding:5px 9px 6px;background:rgba(247,241,231,.92);border:1px solid var(--line);border-radius:4px;font:600 12px/1.25 var(--sans);white-space:nowrap}
+#compass .cr b{display:block;font:700 14px/1.2 var(--serif)}
+#compass .cd{display:block;font-size:11px;color:var(--terra)}
+#compass{top:14px;left:14px}
+@media (max-width:760px){#compass{width:88px}}
+@media (max-width:385px){#compass{top:72px}}
 @media (max-width:600px){#card{padding:10px 12px}.th{width:88px;height:58px}#cName{font-size:18px}.seg button,.tbtn{padding:10px 11px;font-size:13px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -90,6 +99,8 @@ kbd{font:700 11px/1 var(--sans);color:var(--teak);background:#fff8ee;border:1px 
   </div>
   <button id="stroll" class="tbtn" type="button" aria-pressed="false">Stroll</button>
 </div>
+
+<div id="compass" role="img" aria-label="Compass"></div>
 
 <aside id="card" class="hide" aria-live="polite">
   <div id="cFloor">Ground floor</div>
@@ -1063,6 +1074,26 @@ function clearPlants(F) {
     if (d > 0.01 && d < need) { g.position.x += dx / d * (need - d); g.position.z += dz / d * (need - d); } }); });
 }
 
+/* ------------------------------------------------------------------ compass */
+// Checked on site: standing inside and facing the main door is southeast. The door is in the front wall (+z), so +z is 135 degrees.
+const FRONT = 135, POINTS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"], POINT_NAMES = ["North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest"];
+const bearingOf = (dx, dz) => (((FRONT + 180 + Math.atan2(dx, -dz) * 180 / Math.PI) % 360) + 360) % 360;   // plan direction to compass degrees
+function makeCompass(el) {
+  let ticks = ""; for (let a = 0; a < 360; a += 15) ticks += `<path d="M0 -45V${a % 45 ? -42.5 : -40}" transform="rotate(${a})" stroke="#84776b" stroke-width="${a % 45 ? 0.8 : 1.4}"/>`;
+  el.innerHTML = `<svg viewBox="-52 -56 104 108" aria-hidden="true"><circle r="48" fill="#f7f1e7" fill-opacity=".94" stroke="#ddd0be" stroke-width="1.5"/><g class="cg">${ticks}
+    <path d="M0 -24L5 0H-5Z" fill="#a9512b"/><path d="M0 24L5 0H-5Z" fill="#cbbba6"/><circle r="2.2" fill="#f7f1e7"/>
+    <g transform="rotate(${FRONT})"><path d="M-7.5 -46.8A47.4 47.4 0 0 1 7.5 -46.8" fill="none" stroke="#a9512b" stroke-width="4"/></g>
+    ${POINTS.map((p, i) => { const a = i * Math.PI / 4, se = i * 45 === FRONT; return `<g transform="translate(${(Math.sin(a) * 32).toFixed(2)} ${(-Math.cos(a) * 32).toFixed(2)})"><g class="cl">${se ? '<circle r="8.5" fill="#a9512b"/>' : ""}<text y="${i % 2 ? 3 : 4}" text-anchor="middle" font-family="Hanken Grotesk,Segoe UI,Arial,sans-serif" font-weight="700" font-size="${i % 2 ? 8.5 : 11.5}" fill="${se ? "#fff" : i ? "#4f443c" : "#a9512b"}">${p}</text></g></g>`; }).join("")}</g>
+    <path d="M0 -44L5.5 -55H-5.5Z" fill="#2a221d"/></svg><span class="cr"><b></b><span class="cd">Main door: SE</span></span>`;
+  const dial = el.querySelector(".cg"), letters = [...el.querySelectorAll(".cl")], out = el.querySelector(".cr b"); let last = -1, name = "";
+  return (deg) => {
+    if (Math.abs(deg - last) < 0.2) return; last = deg;
+    dial.setAttribute("transform", `rotate(${(-deg).toFixed(1)})`); letters.forEach(l => l.setAttribute("transform", `rotate(${deg.toFixed(1)})`));
+    const n = POINT_NAMES[Math.round(deg / 45) % 8]; if (n !== name) { name = n; out.textContent = n; el.setAttribute("aria-label", "Compass: looking " + n.toLowerCase() + ". The main door faces southeast."); }
+  };
+}
+
+
 /* ======== end of the reused model ======== */
 
 /* ------------------------------------------------------------------ walk-in additions */
@@ -1738,6 +1769,7 @@ function resize() {
 }
 addEventListener("resize", resize); resize();
 const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+const turnCompass = makeCompass($("compass"));
 let last = performance.now(), T = 0, roamT = 0;
 setFloor("gf");
 const hot = window.claude && window.claude.hot;
@@ -1780,7 +1812,7 @@ function frame(now) {
   P.yaw += angd(P.tyaw, P.yaw) * e; P.pitch += (P.tpitch - P.pitch) * e;
   stride += speed * dt * 1.9;
   const amp = still ? 0 : Math.min(1, speed / 4.6), bob = Math.sin(stride) * 0.06 * amp;
-  camera.position.set(P.x, EYE + bob, P.z); camera.rotation.set(P.pitch, P.yaw, 0);
+  camera.position.set(P.x, EYE + bob, P.z); camera.rotation.set(P.pitch, P.yaw, 0); turnCompass(bearingOf(-Math.sin(P.yaw), -Math.cos(P.yaw)));
   if (!still) F.fans.forEach(fr => { fr.rotation.y += dt * 2.4; });
   roamT -= dt;
   if (roamT <= 0) {
